@@ -1,57 +1,131 @@
-# Radio TUI
+# Radio
 
-A small web radio player for the Linux terminal, powered by mpv.
-The station list shows each stream's current song title when its server provides ICY metadata.
+Ein schneller Webradio-Player für Linux und den Browser. Die Terminal-Version verwendet `mpv`; die Web-Version läuft direkt mit HTML, CSS und JavaScript ohne Build-Schritt.
 
-## Install
+## Funktionen
+
+- Terminal-Player mit `curses`-Oberfläche
+- Responsive Browser-Version
+- YouTube-Livestream-Unterstützung
+- Stationsuche, Lautstärkeregelung und Direktwahl
+- Eigene Sender hinzufügen und Reihenfolge ändern
+- ICY-Songtitel für kompatible Streams
+- Gespeicherte Senderlisten für TUI und Browser
+- Automatische Updates der Terminal-Version
+
+## Schnellstart
+
+### Terminal-Version
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/747elias/radio/HEAD/setup.sh
+curl -fsSLO https://raw.githubusercontent.com/747elias/radio/main/setup.sh
 bash setup.sh
 ```
 
-Choose `1` to install or `2` to uninstall. Do not run it with sudo.
+Das Setup zeigt `1) Install`, `2) Uninstall` und `q) Quit`. Führe es nicht mit `sudo` aus.
 
-Then open **Radio** from your app menu or run `~/.local/bin/radio-tui`.
+Nach der Installation findest du **Radio** im App-Menü oder startest es direkt:
 
-## Supported systems
+```bash
+~/.local/bin/radio-tui
+```
 
-Missing dependencies (mpv, yt-dlp, curl, Python 3) are installed with pacman, apt, dnf, zypper, apk or xbps. Bash is required. On other systems, install the dependencies yourself first. Immutable systems such as NixOS are not supported.
+### Browser-Version
 
-## Updates
+```bash
+python3 -m http.server 8000
+```
 
-At each start, the launcher checks this repository's `main` branch for an updated `radio-tui.py`. It validates the download before replacing the installed copy, and uses the installed version if the check fails or there is no connection. Your stations are kept.
+Dann [http://localhost:8000](http://localhost:8000) öffnen. Alternativ kann `index.html` direkt geöffnet oder über GitHub Pages veröffentlicht werden.
 
-## Controls
+## Voraussetzungen
 
-| Key | Action |
+Für die Terminal-Version werden `mpv`, `yt-dlp`, `curl`, `Python 3` und Bash benötigt. Das Setup erkennt fehlende Pakete und unterstützt:
+
+- Arch Linux / pacman
+- Debian / Ubuntu / apt
+- Fedora / dnf
+- openSUSE / zypper
+- Alpine / apk
+- Void / xbps
+
+Auf anderen Distributionen installiere die Abhängigkeiten manuell. System-Pakete werden über `sudo` installiert; der Player selbst darf nicht mit Root-Rechten gestartet werden.
+
+Die Browser-Version benötigt einen modernen Browser. YouTube-Videos werden über die YouTube IFrame API eingebettet.
+
+## Standard-Sender
+
+Terminal und Browser enthalten diese Sender:
+
+- Claude Live
+- FM1
+- SRF 3
+- SRF Virus
+- Radio Top
+- Radio Zürich See
+
+Die Browser-Version enthält zusätzlich **Energy Dance**.
+
+## Terminal-Steuerung
+
+| Taste | Aktion |
 | --- | --- |
-| ↑/↓ or j/k | Select station |
-| Enter | Play |
-| Space or p | Pause |
-| n or Tab | Next station |
-| s | Stop |
-| / or f | Search |
-| a | Add station |
-| o | Reorder stations |
-| +/- or ←/→ | Volume |
-| m | Mute |
-| 1-9 | Play station by number |
-| q | Quit |
+| `↑` / `↓` oder `j` / `k` | Sender auswählen |
+| `Enter` | Sender abspielen |
+| `Leertaste` oder `p` | Pause / fortsetzen |
+| `n` oder `Tab` | Zum nächsten Sender |
+| `s` | Wiedergabe stoppen |
+| `/` oder `f` | Suche öffnen |
+| `a` | Sender hinzufügen |
+| `o` | Senderreihenfolge ändern |
+| `+` / `=` oder `→` | Lautstärke erhöhen |
+| `-` / `_` oder `←` | Lautstärke verringern |
+| `m` | Stummschaltung |
+| `1`–`9` | Sender direkt auswählen |
+| `q` | Beenden |
 
-## Default stations
+## Browser-Steuerung
 
-Claude Live, FM1, SRF3, SRF Virus, Radio Top, Radio Zürich See
+- Einen Sender anklicken, um ihn abzuspielen
+- `Leertaste`: Abspielen oder pausieren
+- `n`: Nächster Sender
+- `s`: Wiedergabe stoppen
+- `m`: Stummschaltung
+- `1`–`9`: Sender direkt auswählen
+- `Edit`: Senderreihenfolge ändern oder eigene Sender löschen
 
-Your list is stored in `~/.config/radio-tui/stations.json`.
-Song titles are refreshed in the background without playing the other stations.
+## Eigene Sender
 
-## Files
+Eigene Sender werden lokal gespeichert:
 
-- `setup.sh`: installs and uninstalls the player
-- `radio-tui.py`: the player itself
-- `index.html`: standalone web version for the browser (not installed by `setup.sh`)
+- Terminal: `~/.config/radio-tui/stations.json`
+- Browser: `localStorage` (`radio.custom`, `radio.order`, `radio.volume`)
 
-## Web version
+Beim Laden bestehender TUI-Senderlisten wird Claude Live an den Anfang ergänzt, falls er noch nicht vorhanden ist. Gespeicherte eigene Sender bleiben erhalten und ihre Reihenfolge wird nicht verändert.
 
-Open `index.html` in a browser, or publish it with GitHub Pages. Stations you add are stored in that browser.
+## Updates und Deinstallation
+
+Beim Start prüft `~/.local/bin/radio-tui` bis zu 10 Sekunden lang die `main`-Version in diesem Repository. Nur gültiger Python-Code wird ersetzt. Bei Verbindungsproblemen bleibt die installierte Version erhalten.
+
+Zum Deinstallieren erneut:
+
+```bash
+bash setup.sh
+```
+
+Wähle `2`. Danach kannst du optional auch `~/.config/radio-tui` und damit die gespeicherte Senderliste löschen. Für die Deinstallation bleiben `mpv`, `curl` und Python installiert.
+
+## Projektdateien
+
+- `radio-tui.py` – Terminal-Player
+- `setup.sh` – Installer, Launcher und Deinstaller
+- `index.html` – eigenständige Browser-Version
+- `test_radio_tui.py` – Tests für ICY-Metadaten und gespeicherte Senderlisten
+
+## Entwicklung
+
+Die Tests erfordern keine zusätzlichen Python-Pakete:
+
+```bash
+python3 -m unittest test_radio_tui.py
+```
