@@ -21,6 +21,10 @@ METADATA_REFRESH = 60
 
 DEFAULT_STATIONS = [
     {
+        "name": "Claude Live",
+        "url": "https://www.youtube.com/watch?v=tRsQsTMvPNg",
+    },
+    {
         "name": "FM1",
         "url": "https://stream.streambase.ch/radiofm1/mp3-192/direct/",
     },
@@ -52,6 +56,15 @@ def load_stations():
             if isinstance(data, list) and all(
                 isinstance(s, dict) and "name" in s and "url" in s for s in data
             ):
+                live_station = DEFAULT_STATIONS[0]
+                added = (
+                    [dict(live_station)]
+                    if not any(saved.get("url") == live_station["url"] for saved in data)
+                    else []
+                )
+                if added:
+                    data = added + data
+                    save_stations(data)
                 return data
         except Exception:
             pass
@@ -189,7 +202,7 @@ class RadioPlayer:
             f"--volume={self.volume}",
             f"--mute={'yes' if self.muted else 'no'}",
             f"--input-ipc-server={IPC_SOCK}",
-            "--ytdl=no",
+            "--ytdl=yes",
             station["url"],
         ]
         try:

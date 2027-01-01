@@ -1,8 +1,11 @@
 import importlib.util
+import json
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 
 SPEC = importlib.util.spec_from_file_location(
@@ -42,6 +45,24 @@ class MetadataFetcherTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             server_thread.join()
+
+
+class StationDefaultsTests(unittest.TestCase):
+    def test_existing_station_file_gets_new_default_without_losing_saved_stations(self):
+        with tempfile.TemporaryDirectory() as config_dir:
+            stations_file = Path(config_dir) / "stations.json"
+            saved_stations = [{"name": "My station", "url": "https://example.com/live"}]
+            stations_file.write_text(json.dumps(saved_stations), encoding="utf-8")
+            with mock.patch.object(radio_tui, "CONFIG_DIR", config_dir), mock.patch.object(
+                radio_tui, "STATIONS_FILE", str(stations_file)
+            ):
+                stations = radio_tui.load_stations()
+                loaded_again = radio_tui.load_stations()
+
+            self.assertEqual(stations[0], radio_tui.DEFAULT_STATIONS[0])
+            self.assertEqual(stations[1:], saved_stations)
+            self.assertEqual(loaded_again, stations)
+            self.assertEqual(json.loads(stations_file.read_text(encoding="utf-8")), stations)
 
 
 if __name__ == "__main__":
