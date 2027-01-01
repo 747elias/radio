@@ -16,7 +16,7 @@ Then open **Radio** from your app menu or run `~/.local/bin/radio-tui`.
 
 ## Supported systems
 
-Missing dependencies (mpv, curl, Python 3) are installed with pacman, apt, dnf, zypper, apk or xbps. Bash is required. On other systems, install the dependencies yourself first. Immutable systems such as NixOS are not supported.
+Missing dependencies (mpv, yt-dlp, curl, Python 3) are installed with pacman, apt, dnf, zypper, apk or xbps. Bash is required. On other systems, install the dependencies yourself first. Immutable systems such as NixOS are not supported.
 
 ## Updates
 
@@ -41,7 +41,7 @@ At each start, the launcher checks this repository's `main` branch for an update
 
 ## Default stations
 
-FM1, SRF3, SRF Virus, Radio Top, Radio Zürich See
+Claude Live, FM1, SRF3, SRF Virus, Radio Top, Radio Zürich See
 
 Your list is stored in `~/.config/radio-tui/stations.json`.
 Song titles are refreshed in the background without playing the other stations.

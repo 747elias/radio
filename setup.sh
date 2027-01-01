@@ -12,6 +12,7 @@ CONFIG="$HOME/.config/radio-tui"
 install_deps() {
   local missing=()
   command -v mpv >/dev/null 2>&1     || missing+=(mpv)
+  command -v yt-dlp >/dev/null 2>&1  || missing+=(yt-dlp)
   command -v curl >/dev/null 2>&1    || missing+=(curl)
   command -v python3 >/dev/null 2>&1 || missing+=(python3)
   [ ${#missing[@]} -gt 0 ] || return 0
