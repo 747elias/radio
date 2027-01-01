@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de-CH">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -55,30 +55,30 @@ svg{width:24px;height:24px;fill:currentColor}
 </head>
 <body>
 <main>
-  <header><h1>Radio</h1><button id="edit" aria-pressed="false">Bearbeiten</button></header>
-  <input id="search" type="search" placeholder="Sender suchen" aria-label="Sender suchen">
+  <header><h1>Radio</h1><button id="edit" aria-pressed="false">Edit</button></header>
+  <input id="search" type="search" placeholder="Search stations" aria-label="Search stations">
   <ol id="list"></ol>
   <details>
-    <summary>Sender hinzufügen</summary>
+    <summary>Add station</summary>
     <form id="add">
       <input id="name" placeholder="Name" aria-label="Name" required>
-      <input id="url" type="url" placeholder="Stream-Adresse (https://…)" aria-label="Stream-Adresse" required>
-      <button class="primary">Sender speichern</button>
+      <input id="url" type="url" placeholder="Stream URL (https://…)" aria-label="Stream URL" required>
+      <button class="primary">Save station</button>
     </form>
   </details>
 </main>
 <footer>
   <div class="player">
-    <div class="info"><div id="now">Kein Sender</div><p id="status" role="status">Tippe auf einen Sender</p></div>
-    <button id="stop" aria-label="Stopp"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
-    <button id="play" aria-label="Abspielen oder pausieren"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
-    <button id="next" aria-label="Nächster Sender"><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg></button>
+    <div class="info"><div id="now">No station</div><p id="status" role="status">Tap a station</p></div>
+    <button id="stop" aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+    <button id="play" aria-label="Play or pause"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+    <button id="next" aria-label="Next station"><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg></button>
   </div>
-  <button id="mute" hidden>Stumm</button>
-  <input id="vol" type="range" min="0" max="100" value="80" aria-label="Lautstärke">
+  <button id="mute" hidden>Mute</button>
+  <input id="vol" type="range" min="0" max="100" value="80" aria-label="Volume">
 </footer>
 <script>
-// Feste Sender: hier ergänzen, wenn sie dauerhaft in der Datei stehen sollen
+// Fixed stations: add entries here to keep them permanently in this file
 const FIXED = [
   ["FM1", "https://stream.streambase.ch/radiofm1/mp3-192/direct/"],
   ["SRF3", "https://stream.srg-ssr.ch/srgssr/srf3/mp3/128"],
@@ -107,7 +107,7 @@ let current = null;
 function persist() {
   const a = save("radio.custom", stations.filter(s => !s.fixed).map(({name, url}) => ({name, url})));
   const b = save("radio.order", stations.map(s => s.url));
-  if (!a || !b) $("status").textContent = "Der Browser lässt das Speichern nicht zu";
+  if (!a || !b) $("status").textContent = "The browser does not allow saving";
 }
 
 const ms = navigator.mediaSession;
@@ -118,7 +118,7 @@ function play(s) {
   if (ms) ms.metadata = new MediaMetadata({title: s.name, artist: "Radio"});
   $("now").textContent = s.name;
   document.title = s.name + " – Radio";
-  $("status").textContent = "Verbinde …";
+  $("status").textContent = "Connecting …";
   audio.src = s.url;
   audio.play().catch(e => { if (e.name !== "AbortError") fail(); });
   render();
@@ -128,17 +128,17 @@ function stop() {
   audio.pause();
   audio.removeAttribute("src");
   audio.load();
-  $("now").textContent = "Kein Sender";
+  $("now").textContent = "No station";
   document.title = "Radio";
   clearTimeout(retry);
   if (ms) { ms.metadata = null; ms.playbackState = "none"; }
-  $("status").textContent = "Gestoppt";
+  $("status").textContent = "Stopped";
   document.body.classList.remove("playing");
   render();
 }
 function toggle() {
   if (!current) return stations.length && play(stations[0]);
-  if (audio.paused) play(current); // neu verbinden, damit es wieder live ist
+  if (audio.paused) play(current); // reconnect so the stream is live again
   else audio.pause();
 }
 function next() {
@@ -146,18 +146,18 @@ function next() {
 }
 function mute() {
   audio.muted = !audio.muted;
-  $("mute").textContent = audio.muted ? "Ton an" : "Stumm";
+  $("mute").textContent = audio.muted ? "Unmute" : "Mute";
 }
 function fail() {
-  $("status").textContent = "Keine Verbindung, neuer Versuch …";
+  $("status").textContent = "No connection, retrying …";
   clearTimeout(retry);
   retry = setTimeout(() => current && play(current), 4000);
 }
 
-audio.onplaying = () => { $("status").textContent = "Läuft"; document.body.classList.add("playing"); if (ms) ms.playbackState = "playing"; };
-audio.onpause = () => { if (current) { $("status").textContent = "Pausiert"; document.body.classList.remove("playing"); if (ms) ms.playbackState = "paused"; } };
+audio.onplaying = () => { $("status").textContent = "Playing"; document.body.classList.add("playing"); if (ms) ms.playbackState = "playing"; };
+audio.onpause = () => { if (current) { $("status").textContent = "Paused"; document.body.classList.remove("playing"); if (ms) ms.playbackState = "paused"; } };
 audio.onended = () => { if (current) fail(); };
-audio.onwaiting = () => { $("status").textContent = "Lädt …"; };
+audio.onwaiting = () => { $("status").textContent = "Loading …"; };
 audio.onerror = () => { if (current) fail(); };
 
 function button(text, label, onclick) {
@@ -190,8 +190,8 @@ function render() {
     li.style.setProperty("--c", colors[(fixed < 0 ? hash : fixed) % colors.length]);
     const tools = document.createElement("div");
     tools.className = "tools";
-    tools.append(button("↑", s.name + " nach vorne", () => move(i, -1)), button("↓", s.name + " nach hinten", () => move(i, 1)));
-    if (!s.fixed) tools.append(button("✕", s.name + " löschen", () => {
+    tools.append(button("↑", s.name + " move up", () => move(i, -1)), button("↓", s.name + " move down", () => move(i, 1)));
+    if (!s.fixed) tools.append(button("✕", s.name + " delete", () => {
       if (s === current) stop();
       stations.splice(stations.indexOf(s), 1);
       persist(); render();
@@ -213,7 +213,7 @@ if (ms) {
 }
 $("edit").onclick = () => {
   const on = document.body.classList.toggle("editing");
-  $("edit").textContent = on ? "Fertig" : "Bearbeiten";
+  $("edit").textContent = on ? "Done" : "Edit";
   $("edit").setAttribute("aria-pressed", on);
 };
 $("play").onclick = toggle;
@@ -225,11 +225,11 @@ $("search").oninput = render;
 $("add").onsubmit = e => {
   e.preventDefault();
   const name = $("name").value.trim(), url = $("url").value.trim();
-  if (!name || !/^https?:\/\//i.test(url)) { $("status").textContent = "Bitte Name und eine http(s)-Adresse eingeben"; return; }
-  if (stations.some(s => s.url === url)) { $("status").textContent = "Diese Adresse ist schon in der Liste"; return; }
+  if (!name || !/^https?:\/\//i.test(url)) { $("status").textContent = "Please enter a name and an http(s) URL"; return; }
+  if (stations.some(s => s.url === url)) { $("status").textContent = "This URL is already in the list"; return; }
   stations.push({name, url});
   e.target.reset();
-  $("status").textContent = name + " gespeichert";
+  $("status").textContent = name + " saved";
   persist(); render();
 };
 document.onkeydown = e => {
