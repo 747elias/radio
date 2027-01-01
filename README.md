@@ -1,6 +1,7 @@
 # Radio TUI
 
 A small web radio player for the Linux terminal, powered by mpv.
+The station list shows each stream's current song title when its server provides ICY metadata.
 
 ## Install
 
@@ -43,6 +44,7 @@ At each start, the launcher checks this repository's `main` branch for an update
 FM1, SRF3, SRF Virus, Radio Top, Radio Zürich See
 
 Your list is stored in `~/.config/radio-tui/stations.json`.
+Song titles are refreshed in the background without playing the other stations.
 
 ## Files
 
