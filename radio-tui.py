@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
 import curses
+import http.client
 import json
 import os
+import queue
+import re
 import signal
 import socket
 import subprocess
 import sys
+import threading
+import urllib.error
+import urllib.request
 
 CONFIG_DIR = os.path.expanduser("~/.config/radio-tui")
 STATIONS_FILE = os.path.join(CONFIG_DIR, "stations.json")
 IPC_SOCK = f"/tmp/radio-tui-mpv-{os.getuid()}.sock"
+METADATA_TIMEOUT = 5
+METADATA_REFRESH = 60
 
 DEFAULT_STATIONS = [
     {
@@ -60,15 +68,94 @@ def save_stations(stations):
     os.replace(tmp_file, STATIONS_FILE)
 
 
+def fetch_stream_title(url):
+    try:
+        request = urllib.request.Request(
+            url,
+            headers={"Icy-MetaData": "1", "User-Agent": "radio-tui"},
+        )
+        with urllib.request.urlopen(request, timeout=METADATA_TIMEOUT) as response:
+            interval = int(response.headers.get("icy-metaint", "0"))
+            if interval <= 0 or interval > 262_144:
+                return None
+
+            for _ in range(3):
+                remaining = interval
+                while remaining:
+                    chunk = response.read(min(remaining, 8192))
+                    if not chunk:
+                        return None
+                    remaining -= len(chunk)
+
+                length = response.read(1)
+                if len(length) != 1:
+                    return None
+                metadata_length = length[0] * 16
+                metadata = bytearray()
+                while len(metadata) < metadata_length:
+                    chunk = response.read(metadata_length - len(metadata))
+                    if not chunk:
+                        return None
+                    metadata.extend(chunk)
+                metadata = metadata.rstrip(b"\0")
+                try:
+                    text = metadata.decode("utf-8")
+                except UnicodeDecodeError:
+                    text = metadata.decode("latin-1")
+                match = re.search(r"(?:^|;)StreamTitle='((?:\\.|[^'])*)'", text)
+                if match:
+                    title = match.group(1).replace("\\'", "'").strip()
+                    if title:
+                        return title
+    except (http.client.HTTPException, OSError, ValueError, urllib.error.URLError):
+        return None
+    return None
+
+
+class MetadataFetcher:
+    def __init__(self, stations):
+        self.results = queue.Queue()
+        self._lock = threading.Lock()
+        self._stations = tuple(station["url"] for station in stations)
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def set_stations(self, stations):
+        with self._lock:
+            self._stations = tuple(station["url"] for station in stations)
+        self._wake.set()
+
+    def stop(self):
+        self._stop.set()
+        self._wake.set()
+
+    def _run(self):
+        while not self._stop.is_set():
+            with self._lock:
+                stations = self._stations
+            for url in stations:
+                if self._stop.is_set():
+                    return
+                title = fetch_stream_title(url)
+                if title:
+                    self.results.put((url, title))
+            self._wake.wait(METADATA_REFRESH)
+            self._wake.clear()
+
+
 class RadioPlayer:
     def __init__(self):
         self.proc = None
         self.current_index = None
+        self.current_url = None
         self.paused = False
         self.muted = False
         self.volume = 80
         self.status_msg = "Ready"
         self.now_playing = ""
+        self.station_titles = {}
 
     def stop(self):
         if self.proc is not None:
@@ -87,6 +174,7 @@ class RadioPlayer:
             except OSError:
                 pass
         self.current_index = None
+        self.current_url = None
         self.paused = False
         self.now_playing = ""
         self.status_msg = "Stopped"
@@ -112,6 +200,7 @@ class RadioPlayer:
                 stderr=subprocess.DEVNULL,
             )
             self.current_index = station_idx
+            self.current_url = station["url"]
             self.paused = False
             self.now_playing = ""
             self.status_msg = f"Playing: {station['name']}"
@@ -162,6 +251,7 @@ class RadioPlayer:
             self.status_msg = "Stream ended or connection lost"
             self.proc = None
             self.current_index = None
+            self.current_url = None
             self.now_playing = ""
             return
         res = self._ipc(["get_property", "media-title"])
@@ -169,6 +259,8 @@ class RadioPlayer:
             title = res.get("data") or ""
             if isinstance(title, str) and not title.startswith("http"):
                 self.now_playing = title.strip()
+                if self.now_playing and self.current_url:
+                    self.station_titles[self.current_url] = self.now_playing
 
 
 def draw_ui(
@@ -223,8 +315,6 @@ def draw_ui(
     )
     if notice_msg:
         safe_add(4, 4, notice_msg, curses.A_BOLD)
-    elif player.now_playing:
-        safe_add(4, 4, f"Title: {player.now_playing}", dim_attr)
 
     # Search bar / mode banner
     list_start_y = 6
@@ -264,20 +354,33 @@ def draw_ui(
             station = stations[st_idx]
             is_playing = player.current_index == st_idx
             is_selected = row_idx == selected
+            title = player.station_titles.get(station["url"], "")
+            if is_playing and player.now_playing:
+                title = player.now_playing
             if mode == "reorder" and is_selected:
                 marker = "↕ "
             elif is_playing:
                 marker = "▶ "
             else:
                 marker = "  "
-            line = f" {marker}{st_idx + 1}. {station['name']} "
+            line = f" {marker}{st_idx + 1}. {station['name']}"
+            line_width = max(10, width - 4)
+            if title:
+                title_width = min(len(title), max(8, line_width // 2))
+                shown_title = title[:title_width]
+                if len(title) > title_width and title_width > 1:
+                    shown_title = title[: title_width - 1] + "…"
+                prefix_width = line_width - title_width
+                line = line[:prefix_width].ljust(prefix_width) + shown_title
+            else:
+                line = line[:line_width]
             if is_selected:
                 attr = reorder_attr if mode == "reorder" else selected_attr
             elif is_playing:
                 attr = active_attr
             else:
                 attr = 0
-            safe_add(y, 2, line.ljust(min(40, max(10, width - 4))), attr)
+            safe_add(y, 2, line, attr)
 
     # Bottom area: new station input OR key help
     sep_y = height - bottom_reserve
@@ -328,6 +431,7 @@ def main(stdscr):
 
     stations = load_stations()
     player = RadioPlayer()
+    metadata_fetcher = MetadataFetcher(stations)
     selected = 0
     mode = "normal"  # normal | search | add | reorder
     search_query = ""
@@ -355,6 +459,12 @@ def main(stdscr):
                 selected = 0
 
             player.refresh_metadata()
+            while True:
+                try:
+                    url, title = metadata_fetcher.results.get_nowait()
+                except queue.Empty:
+                    break
+                player.station_titles[url] = title
             draw_ui(
                 stdscr,
                 stations,
@@ -411,6 +521,7 @@ def main(stdscr):
                         if url_clean.startswith(("http://", "https://")):
                             stations.append({"name": name_clean, "url": url_clean})
                             save_stations(stations)
+                            metadata_fetcher.set_stations(stations)
                             search_query = ""
                             selected = len(stations) - 1
                             mode = "normal"
@@ -515,6 +626,7 @@ def main(stdscr):
                     selected = idx
                     player.play(stations, idx)
     finally:
+        metadata_fetcher.stop()
         player.stop()
 
 
