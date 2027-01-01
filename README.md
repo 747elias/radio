@@ -19,7 +19,7 @@ Missing dependencies (mpv, curl, Python 3) are installed with pacman, apt, dnf, 
 
 ## Updates
 
-Every start downloads the latest `radio-tui.py` from this repository. Without a connection, the installed version is used. Your stations are kept.
+At each start, the launcher checks this repository's `main` branch for an updated `radio-tui.py`. It validates the download before replacing the installed copy, and uses the installed version if the check fails or there is no connection. Your stations are kept.
 
 ## Controls
 
