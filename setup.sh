@@ -2,7 +2,7 @@
 # Radio TUI setup: install or uninstall
 set -euo pipefail
 
-RAW="https://raw.githubusercontent.com/747elias/radio/HEAD/radio-tui.py"
+RAW="https://raw.githubusercontent.com/747elias/radio/main/radio-tui.py"
 BIN="$HOME/.local/bin"
 DATA="$HOME/.local/share/radio-tui"
 APPS="$HOME/.local/share/applications"
@@ -40,11 +40,16 @@ install_app() {
   cat > "$BIN/radio-tui" <<EOF
 #!/usr/bin/env bash
 APP="$DATA/radio-tui.py"
-if curl -fsSL --connect-timeout 3 --max-time 10 "$RAW" -o "\$APP.new" 2>/dev/null &&
-   python3 -c 'import sys; compile(open(sys.argv[1], "rb").read(), "app", "exec")' "\$APP.new" 2>/dev/null; then
-  mv "\$APP.new" "\$APP"
+UPDATE_TMP=\$(mktemp "\$APP.XXXXXX" 2>/dev/null || true)
+if [ -n "\$UPDATE_TMP" ]; then
+  if curl -fsSL --connect-timeout 3 --max-time 10 "$RAW" -o "\$UPDATE_TMP" 2>/dev/null &&
+     [ -s "\$UPDATE_TMP" ] &&
+     python3 -c 'import sys; compile(open(sys.argv[1], "rb").read(), "app", "exec")' "\$UPDATE_TMP" 2>/dev/null &&
+     ! cmp -s "\$UPDATE_TMP" "\$APP"; then
+    mv "\$UPDATE_TMP" "\$APP"
+  fi
+  rm -f "\$UPDATE_TMP"
 fi
-rm -f "\$APP.new"
 exec python3 "\$APP" "\$@"
 EOF
   chmod +x "$BIN/radio-tui"
